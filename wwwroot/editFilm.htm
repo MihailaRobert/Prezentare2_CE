@@ -1,0 +1,158 @@
+﻿<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <title>Editare Film</title>
+    <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css">
+    <style>
+        body {
+            background-color: #f0f7ff;
+            padding: 20px;
+        }
+
+        .form-container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            max-width: 600px;
+            margin: auto;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        label {
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .btn-custom {
+            margin-top: 20px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="form-container">
+            <h2 class="text-center mb-4 text-warning">Editare Film</h2>
+            <form id="editForm">
+                <input type="hidden" id="filmId">
+
+                <div class="form-group">
+                    <label>Titlu:</label>
+                    <input type="text" id="titlu" class="form-control" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Gen (separate prin virgulă):</label>
+                    <input type="text" id="gen" class="form-control" placeholder="Ex: Actiune, SF">
+                </div>
+
+                <div class="form-group">
+                    <label>Preț (RON):</label>
+                    <input type="number" id="pret" class="form-control" step="0.01" required>
+                </div>
+
+                <div class="form-group">
+                    <label>An Lansare:</label>
+                    <input type="number" id="anLansare" class="form-control" placeholder="2024">
+                </div>
+
+                <div class="form-group">
+                    <label>Regizor:</label>
+                    <input type="text" id="regizor" class="form-control">
+                </div>
+
+                <div class="form-group">
+                    <label>Descriere:</label>
+                    <textarea id="descriere" class="form-control" rows="3"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-warning btn-custom">Salvează Modificările</button>
+                <button type="button" class="btn btn-secondary btn-custom mt-2" onclick="inapoi()">Anulează</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const rol = sessionStorage.getItem("rolClient");
+        if (rol !== "Admin" && rol !== "Angajat") {
+            alert("Acces interzis!");
+            window.location.href = "filme.htm";
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        const id = params.get("id");
+
+        if (!id) {
+            alert("ID Film lipsă!");
+            window.location.href = "filme.htm";
+        }
+
+        async function loadFilm() {
+            try {
+                const res = await fetch(`/api/filme/${id}`);
+                if (!res.ok) throw new Error("Filmul nu a fost găsit.");
+
+                const film = await res.json();
+
+                document.getElementById("filmId").value = film.id;
+                document.getElementById("titlu").value = film.titlu;
+                document.getElementById("gen").value = film.gen || "";
+                document.getElementById("pret").value = film.pret;
+                document.getElementById("anLansare").value = film.anLansare || "";
+                document.getElementById("regizor").value = film.regizor || "";
+                document.getElementById("descriere").value = film.descriere || "";
+
+            } catch (err) {
+                alert("Eroare la încărcare: " + err.message);
+                window.location.href = "filme.htm";
+            }
+        }
+
+        document.getElementById("editForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const filmIdVal = document.getElementById("filmId").value;
+
+            // Construim obiectul cu atenție la tipurile de date
+            const updatedFilm = {
+                id: parseInt(filmIdVal),
+                titlu: document.getElementById("titlu").value,
+                gen: document.getElementById("gen").value || "",
+                pret: parseFloat(document.getElementById("pret").value) || 0,
+                // Dacă e gol, punem 0 sau 2000 pentru a nu trimite NaN (Not a Number)
+                anLansare: parseInt(document.getElementById("anLansare").value) || 2000,
+                regizor: document.getElementById("regizor").value || "",
+                descriere: document.getElementById("descriere").value || "",
+                rating: null // Trimitem null ca să nu stricăm media calculată
+            };
+
+            try {
+                const res = await fetch(`/api/filme/${filmIdVal}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(updatedFilm)
+                });
+
+                if (res.ok) {
+                    alert("Film actualizat cu succes!");
+                    window.location.href = "filme.htm";
+                } else {
+                    // Citim mesajul de eroare dat de server
+                    const errorText = await res.text();
+                    alert("Eroare server: " + errorText);
+                    console.error(errorText);
+                }
+            } catch (err) {
+                alert("Eroare conexiune: " + err);
+            }
+        });
+
+        function inapoi() { window.location.href = "filme.htm"; }
+
+        loadFilm();
+    </script>
+
+</body>
+</html>

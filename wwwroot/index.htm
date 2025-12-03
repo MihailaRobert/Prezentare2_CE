@@ -1,0 +1,75 @@
+﻿<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <title>Acasă - Filme</title>
+    <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css">
+    <style>
+        body {
+            background-color: #f0f7ff;
+            font-family: Arial, sans-serif;
+        }
+
+        .main-nav {
+            background-color: #004080;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+            .main-nav a {
+                color: white;
+                text-decoration: none;
+                font-weight: bold;
+            }
+
+                .main-nav a:hover {
+                    text-decoration: underline;
+                }
+
+        .hero {
+            text-align: center;
+            margin-top: 50px;
+        }
+    </style>
+</head>
+<body class="container py-4">
+
+    <nav class="main-nav">
+        <a href="index.htm" style="color:yellow;">Acasă</a>
+        <a href="filme.htm">Filme și Prețuri</a>
+        <a href="login.htm">Login</a>
+        <a href="register.htm">Register</a>
+        <a href="Recenzie.htm">Adaugă Recenzie</a>
+    </nav>
+
+    <div class="text-end mb-2">
+        <span id="userDisplay" style="font-weight:bold; color:#004080;"></span>
+        <button id="btnLogout" class="btn btn-sm btn-outline-danger" style="display:none;" onclick="logout()">Logout</button>
+    </div>
+
+    <div class="hero">
+        <h1 class="display-4 text-primary">Bine ai venit la Aplicația Filme!</h1>
+        <p class="lead">Descoperă cele mai bune filme, vezi prețurile și lasă recenzii.</p>
+        <hr class="my-4">
+        <p>Folosește meniul de sus pentru a naviga.</p>
+        <a class="btn btn-primary btn-lg" href="filme.htm" role="button">Vezi Lista de Filme</a>
+    </div>
+
+    <script>
+        // LOGICA PENTRU LOGOUT ȘI AFIȘARE USER
+        function logout() {
+            sessionStorage.clear();
+            window.location.href = "login.htm"; // Redirect la login după logout
+        }
+
+        const nume = sessionStorage.getItem("numeClient");
+        if (nume) {
+            document.getElementById("userDisplay").textContent = "Salut, " + nume;
+            document.getElementById("btnLogout").style.display = "inline-block";
+        }
+    </script>
+</body>
+</html>

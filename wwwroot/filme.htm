@@ -1,0 +1,242 @@
+﻿<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <title>Filme și Prețuri</title>
+    <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+
+        .main-nav {
+            background-color: #004080;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 10px;
+        }
+
+            .main-nav a {
+                color: white;
+                text-decoration: none;
+                font-weight: bold;
+            }
+
+                .main-nav a:hover {
+                    text-decoration: underline;
+                }
+
+        table {
+            width: 100%;
+            background: white;
+        }
+
+        thead {
+            background-color: #004080 !important;
+        }
+
+            thead th {
+                color: white !important;
+                padding: 12px;
+            }
+
+        tbody td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        #recomandariGen {
+            font-weight: bold;
+            margin-bottom: 15px;
+            text-align: center;
+            color: #004080;
+        }
+        /* Stil pentru spațiere între butoane */
+        .btn-sm {
+            margin-right: 5px;
+        }
+    </style>
+</head>
+<body class="container py-4">
+
+    <nav class="main-nav">
+        <a href="index.htm">Acasă</a>
+        <a href="filme.htm" class="active">Filme și Prețuri</a>
+        <a href="login.htm">Login</a>
+        <a href="register.htm">Register</a>
+        <a href="Recenzie.htm">Adaugă Recenzie</a>
+    </nav>
+    <div class="text-end mb-2">
+        <span id="userDisplay" style="font-weight:bold; color:#004080;"></span>
+        <button id="btnLogout" class="btn btn-sm btn-outline-danger" style="display:none;" onclick="logout()">Logout</button>
+    </div>
+
+    <p id="recomandariGen">Recomandări: …</p>
+
+    <h2 class="text-center mb-3">Lista de Filme</h2>
+
+    <div class="row mb-3">
+        <div class="col-md-4"><input id="genFilter" class="form-control" placeholder="Filtrează după gen"></div>
+        <div class="col-md-2"><button class="btn btn-primary w-100" onclick="filtreaza()">Filtrează</button></div>
+        <div class="col-md-2"><button class="btn btn-secondary w-100" onclick="resetFiltru()">Resetează</button></div>
+    </div>
+
+    <div id="zonaAdauga" class="text-end mb-3"></div>
+
+    <div class="table-responsive">
+        <table class="table table-striped table-bordered" id="filmeTable">
+            <thead><tr id="tabelHeader"></tr></thead>
+            <tbody id="filmeList"></tbody>
+        </table>
+    </div>
+
+    <script>
+        const API_FILME = "/api/filme";
+        const API_COLOANE = "/api/filme/coloane";
+
+        function logout() {
+            sessionStorage.clear();
+            window.location.reload();
+        }
+
+        const clientId = sessionStorage.getItem("clientId");
+        const userNume = sessionStorage.getItem("numeClient");
+        const userRol = sessionStorage.getItem("rolClient");
+        const esteLogat = clientId !== null;
+        const esteAdminSauAngajat = userRol === "Admin" || userRol === "Angajat";
+
+        if (esteLogat) {
+            document.getElementById("userDisplay").textContent = "Salut, " + userNume;
+            document.getElementById("btnLogout").style.display = "inline-block";
+        }
+
+        // --- FUNCȚII ACȚIUNI ---
+        function adaugaFilm() { window.location.href = "addFilm.htm"; }
+        function editFilm(id) { window.location.href = `editFilm.htm?id=${id}`; }
+        async function deleteFilm(id) {
+            if (!confirm("Sigur vrei să ștergi acest film?")) return;
+            await fetch(`/api/filme/${id}`, { method: "DELETE" });
+            loadFilmeSiRecomandare();
+        }
+
+        function filtreaza() { loadFilmeSiRecomandare(document.getElementById("genFilter").value.trim().toLowerCase()); }
+        function resetFiltru() { document.getElementById("genFilter").value = ""; loadFilmeSiRecomandare(); }
+
+        async function loadFilmeSiRecomandare(genFilter = "") {
+            try {
+                let url = API_FILME + "?";
+                if (genFilter) url += "gen=" + encodeURIComponent(genFilter) + "&";
+                if (esteLogat) url += "clientId=" + clientId;
+
+                const [resFilme, resColoane] = await Promise.all([
+                    fetch(url),
+                    fetch(API_COLOANE)
+                ]);
+                const filme = await resFilme.json();
+                const coloane = await resColoane.json();
+
+                // 1. STATISTICI
+                const genMap = {};
+                filme.forEach(f => {
+                    const ratingPersonal = Number(f.rating) || 0;
+                    (f.gen.split(',').map(g => g.trim())).forEach(g => {
+                        if (!genMap[g]) genMap[g] = 0;
+                        genMap[g] += ratingPersonal;
+                    });
+                });
+                const totalR = Object.values(genMap).reduce((a, b) => a + b, 0);
+                const genPercent = Object.entries(genMap)
+                    .filter(([g, v]) => v > 0)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([g, v]) => ({ gen: g, val: v, proc: totalR ? ((v / totalR) * 100).toFixed(1) : 0 }));
+
+                document.getElementById("recomandariGen").textContent = genPercent.length
+                    ? "Preferințe: " + genPercent.map(g => `${g.gen}(${g.val}=${g.proc}%)`).join(", ")
+                    : "Nu ai acordat note încă.";
+
+                // 2. LOGICA CASCADĂ (Colorare verde)
+                let genRecomandatActiv = null;
+                for (let i = 0; i < genPercent.length; i++) {
+                    const genCandidat = genPercent[i].gen;
+                    const existaFilmNenotat = filme.some(f => {
+                        const genuri = f.gen.split(',').map(g => g.trim().toLowerCase());
+                        const rating = Number(f.rating) || 0;
+                        return genuri.includes(genCandidat.toLowerCase()) && rating === 0;
+                    });
+                    if (existaFilmNenotat) {
+                        genRecomandatActiv = genCandidat;
+                        break;
+                    }
+                }
+
+                // 3. BUTON ADAUGĂ
+                if (esteAdminSauAngajat)
+                    document.getElementById("zonaAdauga").innerHTML = `<button class="btn btn-success" onclick="adaugaFilm()">Adaugă Film</button>`;
+                else document.getElementById("zonaAdauga").innerHTML = "";
+
+                // 4. HEADER TABEL
+                const header = document.getElementById("tabelHeader");
+                header.innerHTML = "";
+                coloane.forEach(c => {
+                    if (c.toLowerCase() === "rating" && !esteLogat) return;
+                    if (c.toLowerCase() !== "id") header.innerHTML += `<th>${c}</th>`;
+                });
+
+                if (esteAdminSauAngajat) header.innerHTML += `<th>Acțiuni</th>`;
+
+                // 5. BODY TABEL
+                const tbody = document.getElementById("filmeList");
+                tbody.innerHTML = "";
+
+                filme.forEach(f => {
+                    const tr = document.createElement("tr");
+                    const ratingPersonal = Number(f.rating) || 0;
+
+                    // Colorare
+                    if (genRecomandatActiv) {
+                        const genuriFilm = f.gen.split(',').map(g => g.trim().toLowerCase());
+                        if (genuriFilm.includes(genRecomandatActiv.toLowerCase()) && ratingPersonal === 0) {
+                            tr.style.backgroundColor = "#d4edda";
+                        }
+                    }
+
+                    // Datele filmului
+                    coloane.forEach(c => {
+                        if (c.toLowerCase() === "rating" && !esteLogat) return;
+                        if (c.toLowerCase() !== "id") {
+                            const td = document.createElement("td");
+
+                            // --- MODIFICARE CHEIE AICI ---
+                            // Convertim numele coloanei (ex: AnLansare în anLansare)
+                            // pentru a se potrivi cu JSON-ul primit de la server.
+                            const propName = c.charAt(0).toLowerCase() + c.slice(1);
+
+                            // Încercăm propName (anLansare), apoi fallback la lowercase (pret, gen)
+                            let val = f[propName] ?? f[c.toLowerCase()] ?? f[c];
+
+                            if (c.toLowerCase() === "rating" && val == 0) val = "—";
+                            td.textContent = val ?? "";
+                            tr.appendChild(td);
+                        }
+                    });
+
+                    // Butoane Edit/Delete
+                    if (esteAdminSauAngajat) {
+                        const tdActiuni = document.createElement("td");
+                        tdActiuni.innerHTML = `
+                                <button class="btn btn-warning btn-sm" onclick="editFilm(${f.id})">Modifică</button>
+                                <button class="btn btn-danger btn-sm" onclick="deleteFilm(${f.id})">Șterge</button>
+                            `;
+                        tr.appendChild(tdActiuni);
+                    }
+
+                    tbody.appendChild(tr);
+                });
+            } catch (e) { console.error(e); }
+        }
+        loadFilmeSiRecomandare();
+    </script>
+</body>
+</html>

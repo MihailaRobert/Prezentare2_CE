@@ -1,0 +1,82 @@
+﻿<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <title>Recomandări personalizate</title>
+    <style>
+        body {
+            font-family: Arial;
+            background-color: #eef4ff;
+            padding: 2rem;
+        }
+
+        h2 {
+            text-align: center;
+            color: #003366;
+        }
+
+        table {
+            margin: 1.5rem auto;
+            border-collapse: collapse;
+            width: 80%;
+            max-width: 600px;
+            background: white;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+        }
+
+        th, td {
+            padding: 10px;
+            border: 1px solid #ccc;
+            text-align: left;
+        }
+
+        th {
+            background-color: #007bff;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <h2> Recomandări pentru tine</h2>
+
+    <table id="recomandari" style="display:none;">
+        <thead>
+            <tr><th>Model</th><th>Scor estimat</th></tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+
+    
+    <script>
+        async function loadRecomandari() {
+            const clientId = sessionStorage.getItem('clientId');
+
+            // Verifică dacă utilizatorul este autentificat (dacă ID-ul clientului există)
+            if (!clientId) {
+                alert("Trebuie să fii autentificat!");
+                window.location.href = "login.htm";
+                return;
+            }
+            // Trimite cererea către API-ul care oferă recomandările pentru utilizator
+            const res = await fetch(`/api/ml/recommend/${clientId}`);
+            // Verifică răspunsul API-ului
+            if (!res.ok) {
+                alert("Eroare la încărcarea recomandărilor.");
+                return;
+            }
+            // Conversie a răspunsului în format JSON
+            const data = await res.json();
+            const table = document.getElementById("recomandari");
+            const tbody = table.querySelector("tbody");
+            tbody.innerHTML = "";
+            data.forEach(r => {
+                tbody.innerHTML += `<tr><td>${r.numeModel}</td><td>${r.scor.toFixed(2)}</td></tr>`;
+            });
+            table.style.display = "table";
+        }
+
+        loadRecomandari();
+    </script>
+</body>
+</html>

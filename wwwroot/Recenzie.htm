@@ -1,0 +1,163 @@
+﻿<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <title>Adaugă Recenzie</title>
+    <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css">
+    <style>
+        .main-nav {
+            background-color: #004080;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+        }
+
+            .main-nav a {
+                color: white;
+                text-decoration: none;
+                font-weight: bold;
+            }
+    </style>
+</head>
+<body class="container py-4">
+
+    <nav class="main-nav mb-4">
+        <a href="index.htm">Acasă</a>
+        <a href="filme.htm">Filme și Prețuri</a>
+        <a href="login.htm">Login</a>
+        <a href="register.htm">Register</a>
+        <a href="Recenzie.htm" style="color:yellow;">Adaugă Recenzie</a>
+    </nav>
+
+    <div class="text-end mb-2">
+        <span id="userDisplay" style="font-weight:bold; color:#004080;"></span>
+        <button id="btnLogout" class="btn btn-sm btn-outline-danger" style="display:none;" onclick="logout()">Logout</button>
+    </div>
+
+    <h2 class="text-center mb-4">Adaugă Recenzie la Filme</h2>
+    <div id="loginStatus" class="text-center mb-3"></div>
+
+    <table class="table table-bordered table-striped text-center">
+        <thead style="background-color:#004080; color:white;">
+            <tr>
+                <th>Titlu</th>
+                <th>Gen</th>
+                <th>Preț (RON)</th>
+                <th id="thIstoric">Rating Curent (Istoric Propriu)</th>
+                <th>Rating nou (1–5)</th>
+                <th>Trimite recenzie</th>
+            </tr>
+        </thead>
+        <tbody id="filmeList"></tbody>
+    </table>
+
+    <script>
+        const API_FILME = "/api/filme";
+        const API_RECENZII = "/api/recenzie";
+
+        // --- FUNCȚII LOGOUT ---
+        function logout() {
+            sessionStorage.clear();
+            window.location.reload();
+        }
+
+        // --- LOGICA PRINCIPALĂ ---
+        async function loadData() {
+            const clientId = sessionStorage.getItem("clientId");
+            const nume = sessionStorage.getItem("numeClient");
+            const esteLogat = clientId !== null;
+
+            // Afișare user sus
+            if (esteLogat) {
+                document.getElementById("userDisplay").textContent = "Salut, " + nume;
+                document.getElementById("btnLogout").style.display = "inline-block";
+            }
+
+            const thIstoric = document.getElementById("thIstoric");
+            const statusDiv = document.getElementById("loginStatus");
+
+            if (!esteLogat) {
+                thIstoric.style.display = "none";
+                statusDiv.innerHTML = "<span class='text-danger fw-bold'>Trebuie să fiți logat pentru a vedea istoricul și a adăuga recenzii!</span>";
+            } else {
+                thIstoric.style.display = "table-cell";
+                statusDiv.innerHTML = "<span class='text-success fw-bold'>Puteți adăuga sau modifica recenziile proprii.</span>";
+            }
+
+            const resFilme = await fetch(API_FILME);
+            const filme = await resFilme.json();
+
+            let istoric = [];
+            if (esteLogat) {
+                try {
+                    const resHist = await fetch(`/api/recenzie/client/${clientId}`);
+                    if (resHist.ok) istoric = await resHist.json();
+                } catch (e) { console.error(e); }
+            }
+
+            const tbody = document.getElementById("filmeList");
+            tbody.innerHTML = "";
+
+            filme.forEach(f => {
+                const tr = document.createElement("tr");
+                const recenzieProprie = istoric.find(r => r.filmId === f.id);
+                const valoareIstoric = recenzieProprie ? `<strong>${recenzieProprie.rating}</strong>` : "—";
+
+                let tdIstoric = "";
+                if (esteLogat) {
+                    tdIstoric = `<td>${valoareIstoric}</td>`;
+                }
+
+                tr.innerHTML = `
+                        <td>${f.titlu}</td>
+                        <td>${f.gen}</td>
+                        <td>${f.pret}</td>
+                        ${tdIstoric}
+                        <td>
+                            <input type="number" id="rating-${f.id}" class="form-control form-control-sm text-center"
+                                   min="1" max="5" value="${recenzieProprie ? recenzieProprie.rating : 5}"
+                                   style="width:80px;margin:auto;" ${!esteLogat ? 'disabled' : ''}>
+                        </td>
+                        <td>
+                            <button class="btn btn-primary btn-sm" onclick="adaugaRecenzie(${f.id})" ${!esteLogat ? 'disabled' : ''}>Trimite</button>
+                        </td>
+                    `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function adaugaRecenzie(filmId) {
+            const clientId = sessionStorage.getItem("clientId");
+            if (!clientId) {
+                alert("Te rog să te autentifici întâi!");
+                window.location.href = "login.htm";
+                return;
+            }
+
+            const ratingVal = document.getElementById(`rating-${filmId}`).value;
+            const recenzie = {
+                clientId: parseInt(clientId),
+                filmId: parseInt(filmId),
+                rating: parseInt(ratingVal),
+                comentariu: `Recenzie adaugata de client ${clientId}`
+            };
+
+            const res = await fetch(API_RECENZII, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(recenzie)
+            });
+
+            if (res.ok) {
+                alert("Recenzie salvată cu succes!");
+                loadData();
+            } else {
+                alert("Eroare la salvare.");
+            }
+        }
+
+        loadData();
+    </script>
+</body>
+</html>

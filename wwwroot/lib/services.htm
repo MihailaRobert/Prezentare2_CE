@@ -1,0 +1,40 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <title>Fabrica Autovehicule - Servicii</title>
+    <link rel="stylesheet" type="text/css" href="styles.css">
+</head>
+<body>
+    <nav>
+        <ul>
+            <li><a href="index.htm">Acasă</a></li>
+            <li><a href="about.htm">Despre Noi</a></li>
+            <li><a href="products.htm">Produse si Preturi</a></li>
+            <li><a href="services.htm">Servicii</a></li>
+            <li><a href="contact.htm">Contact</a></li>
+            <li><a href="gallery.htm">Galerie</a></li>
+            <li><a href="profile.htm">Profil</a></li>
+            <li><a href="login.htm">Login</a></li>
+            <li><a href="register.htm">Register</a></li>
+        </ul>
+    </nav>
+
+
+    <h1>Servicii</h1>
+    <p style="color:blue;">Oferim o gamă variată de servicii pentru clienții noștri: </p>
+    <div style="color:red;">-închiriere</div>    <div style="color:green;">-reparații </div> 
+    <div style="color:yellow;">-consultanță.</div>
+
+
+    <footer>
+        <p>Conectat ca: <span id="username">Utilizator</span></p>
+    </footer>
+
+
+
+    <script>
+        // Set username in footer
+        document.getElementById('username').innerText = sessionStorage.getItem('loggedInUser ') || 'Utilizator';
+    </script>
+</body>
+</html>

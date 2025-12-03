@@ -1,0 +1,151 @@
+﻿<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <title>Login - Filme</title>
+    <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css">
+    <style>
+        body {
+            background-color: #f0f7ff;
+            padding: 2rem;
+            font-family: Arial;
+        }
+
+        form {
+            background: #fff;
+            border-radius: 10px;
+            padding: 1.5rem;
+            max-width: 400px;
+            margin: 2rem auto;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+        }
+
+        label {
+            display: block;
+            margin-top: 1rem;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 0.5rem;
+            margin-top: 0.3rem;
+            box-sizing: border-box;
+        }
+
+        button {
+            margin-top: 1.5rem;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            padding: 0.7rem;
+            width: 100%;
+        }
+
+            button:hover {
+                background-color: #0056b3;
+            }
+
+        #msg {
+            text-align: center;
+            margin-top: 1rem;
+            font-weight: bold;
+        }
+
+        .main-nav {
+            background-color: #004080;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+            .main-nav a {
+                color: white;
+                text-decoration: none;
+                font-weight: bold;
+            }
+    </style>
+</head>
+<body>
+
+    <nav class="main-nav">
+        <a href="index.htm">Acasă</a>
+        <a href="filme.htm">Filme și Prețuri</a>
+        <a href="login.htm" style="color:yellow;">Login</a>
+        <a href="register.htm">Register</a>
+        <a href="Recenzie.htm">Adaugă Recenzie</a>
+    </nav>
+
+    <div class="text-end mb-2">
+        <span id="userDisplay" style="font-weight:bold; color:#004080;"></span>
+        <button id="btnLogout" class="btn btn-sm btn-outline-danger" style="display:none;" onclick="logout()">Logout</button>
+    </div>
+
+    <h2 style="text-align:center;">Autentificare client</h2>
+
+    <form id="loginForm">
+        <label>Email:</label>
+        <input type="email" id="email" required>
+        <label>Parolă:</label>
+        <input type="password" id="parola" required>
+        <button type="submit">Login</button>
+    </form>
+
+    <div id="msg"></div>
+
+    <script>
+        // LOGICA LOGOUT
+        function logout() {
+            sessionStorage.clear();
+            window.location.reload();
+        }
+
+        const nume = sessionStorage.getItem("numeClient");
+        if (nume) {
+            document.getElementById("userDisplay").textContent = "Salut, " + nume;
+            document.getElementById("btnLogout").style.display = "inline-block";
+            // Opțional: Ascundem formularul dacă e deja logat
+            document.getElementById("loginForm").style.display = "none";
+            document.getElementById("msg").textContent = "Ești deja logat.";
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value.trim();
+            const parola = document.getElementById('parola').value.trim();
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, parola })
+                });
+
+                const msg = document.getElementById('msg');
+
+                if (res.ok) {
+                    const user = await res.json();
+
+                    sessionStorage.setItem('clientId', user.id);
+                    sessionStorage.setItem('numeClient', user.nume);
+                    sessionStorage.setItem('rolClient', user.rol);
+
+                    msg.textContent = "Autentificare reușită!";
+                    msg.style.color = "green";
+                    setTimeout(() => window.location.href = "filme.htm", 1000);
+                } else {
+                    msg.textContent = "Eroare: Email sau parolă incorectă.";
+                    msg.style.color = "red";
+                }
+            } catch (err) {
+                console.error(err);
+                document.getElementById('msg').textContent = "Eroare de conexiune.";
+            }
+        });
+    </script>
+</body>
+</html>
